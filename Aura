@@ -1,0 +1,150 @@
+-- Roblox Lua script with UI for teleporting to a player and a kill aura using a gun.
+-- This is a LocalScript. Place it in StarterPlayerScripts or run it via an exploit (use responsibly).
+-- The UI includes a master toggle to show/hide the interface, a text box for teleport target, a teleport button, and a toggle for kill aura.
+-- Kill aura: Automatically equips a gun (if available in your inventory) and shoots at nearby players within range.
+-- Note: This assumes a standard Roblox gun tool that can be fired. It may not work in all games due to anti-cheat or game-specific mechanics.
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+
+-- Create the UI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Master toggle button (small button to show/hide the main frame)
+local MasterToggle = Instance.new("TextButton")
+MasterToggle.Size = UDim2.new(0, 100, 0, 30)
+MasterToggle.Position = UDim2.new(0, 10, 0, 10)  -- Top-left corner
+MasterToggle.Text = "Show UI"
+MasterToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+MasterToggle.BackgroundColor3 = Color3.fromRGB(0, 100, 200)
+MasterToggle.Parent = ScreenGui
+
+local Frame = Instance.new("Frame")
+Frame.Size = UDim2.new(0, 300, 0, 200)
+Frame.Position = UDim2.new(0.5, -150, 0.5, -100)
+Frame.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+Frame.BorderSizePixel = 2
+Frame.Visible = false  -- Start hidden
+Frame.Parent = ScreenGui
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 30)
+Title.Position = UDim2.new(0, 0, 0, 0)
+Title.Text = "Teleport & Kill Aura"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+Title.Parent = Frame
+
+local TextBox = Instance.new("TextBox")
+TextBox.Size = UDim2.new(0.8, 0, 0, 40)
+TextBox.Position = UDim2.new(0.1, 0, 0.2, 0)
+TextBox.PlaceholderText = "Enter Player Name"
+TextBox.Text = ""
+TextBox.TextColor3 = Color3.fromRGB(0, 0, 0)
+TextBox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+TextBox.Parent = Frame
+
+local TeleportButton = Instance.new("TextButton")
+TeleportButton.Size = UDim2.new(0.8, 0, 0, 40)
+TeleportButton.Position = UDim2.new(0.1, 0, 0.45, 0)
+TeleportButton.Text = "Teleport"
+TeleportButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+TeleportButton.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+TeleportButton.Parent = Frame
+
+local KillAuraToggle = Instance.new("TextButton")
+KillAuraToggle.Size = UDim2.new(0.8, 0, 0, 40)
+KillAuraToggle.Position = UDim2.new(0.1, 0, 0.7, 0)
+KillAuraToggle.Text = "Kill Aura: OFF"
+KillAuraToggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+KillAuraToggle.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
+KillAuraToggle.Parent = Frame
+
+-- Variables for kill aura
+local killAuraActive = false
+local auraRange = 50  -- Distance in studs to detect and shoot at players
+local gunTool = nil  -- Will be set to the first gun-like tool in your backpack
+
+-- Function to find and equip a gun (looks for a tool with "Gun" or "Weapon" in name, or any tool if none found)
+local function EquipGun()
+    local backpack = LocalPlayer:FindFirstChild("Backpack")
+    if backpack then
+        for _, tool in ipairs(backpack:GetChildren()) do
+            if tool:IsA("Tool") and (string.find(tool.Name:lower(), "gun") or string.find(tool.Name:lower(), "weapon") or true) then  -- Fallback to any tool
+                gunTool = tool
+                LocalPlayer.Character.Humanoid:EquipTool(tool)
+                return true
+            end
+        end
+    end
+    warn("No gun tool found in backpack.")
+    return false
+end
+
+-- Function to teleport to a target player
+local function TeleportToPlayer(targetName)
+    if targetName == "" then
+        warn("Please enter a player name.")
+        return
+    end
+    local targetPlayer = Players:FindFirstChild(targetName)
+    if targetPlayer and targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        LocalPlayer.Character.HumanoidRootPart.CFrame = targetPlayer.Character.HumanoidRootPart.CFrame
+        print("Teleported to " .. targetName)
+    else
+        warn("Player not found or not loaded: " .. targetName)
+    end
+end
+
+-- Kill aura loop: Runs every frame if active
+local function KillAuraLoop()
+    if not killAuraActive or not LocalPlayer.Character or not LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then return end
+    
+    -- Ensure a gun is equipped
+    if not gunTool or not LocalPlayer.Character:FindFirstChild(gunTool.Name) then
+        EquipGun()
+    end
+    
+    if gunTool and LocalPlayer.Character:FindFirstChild(gunTool.Name) then
+        local myPos = LocalPlayer.Character.HumanoidRootPart.Position
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                local dist = (player.Character.HumanoidRootPart.Position - myPos).Magnitude
+                if dist <= auraRange then
+                    -- Simulate firing the gun at the target (this may vary by game; assumes a standard gun with a "Fire" remote or click event)
+                    -- For many games, firing involves activating the tool and aiming
+                    gunTool:Activate()  -- This might trigger the gun's fire event
+                    -- Optionally, set the tool's target or simulate mouse click if needed (advanced; not implemented here)
+                    print("Firing at " .. player.Name)
+                end
+            end
+        end
+    end
+end
+
+-- Connect UI events
+TeleportButton.MouseButton1Click:Connect(function()
+    TeleportToPlayer(TextBox.Text)
+end)
+
+KillAuraToggle.MouseButton1Click:Connect(function()
+    killAuraActive = not killAuraActive
+    KillAuraToggle.Text = killAuraActive and "Kill Aura: ON" or "Kill Aura: OFF"
+    KillAuraToggle.BackgroundColor3 = killAuraActive and Color3.fromRGB(0, 150, 0) or Color3.fromRGB(150, 0, 0)
+    if killAuraActive then
+        print("Kill Aura activated.")
+    else
+        print("Kill Aura deactivated.")
+    end
+end)
+
+-- Master toggle to show/hide the UI frame
+MasterToggle.MouseButton1Click:Connect(function()
+    Frame.Visible = not Frame.Visible
+    MasterToggle.Text = Frame.Visible and "Hide UI" or "Show UI"
+end)
+
+-- Run the kill aura loop every frame
+RunService.RenderStepped:Connect(KillAuraLoop)
